@@ -10,6 +10,8 @@ instance, a Microsoft Word document has a UTI of `com.microsoft.word.doc`. Using
 `duti`, the user can change which application acts as the default handler for a
 given UTI.
 
+> **Note**: This is a fork of [moretension/duti](https://github.com/moretension/duti) that adds support for macOS 14, 15, and future versions. See [CHANGELOG.md](./CHANGELOG.md) for details on changes made in this fork.
+
 
 Compiling
 ---------
@@ -98,5 +100,15 @@ in 2008. It's provided as is without warranties of any kind. You can do
 anything you want with it. If you incorporate some or all of the code into
 another project, I'd appreciate credit for the work I've done, but that's all.
 
+**Original Author:**
 Andrew Mortensen
 April 2018
+
+**Fork Modifications:**
+This fork includes additional changes and improvements for macOS 14+ compatibility.
+The fork maintains the original public domain license and respects the original author's work.
+Modifications and additions in this fork are contributed under the same public domain license.
+
+**Fork Maintainer:**
+Tobias Hochgürtel
+https://github.com/tobiashochguertel/duti
