@@ -2,9 +2,10 @@
 
 All notable changes to this fork of duti are documented in this file.
 
-## [Unreleased]
+## [1.0.0-fork] - 2026-01-27
 
 ### Added
+- Comprehensive Taskfile.yml for project maintenance
 - Support for macOS 14 (darwin23)
 - Support for macOS 15 (darwin25)
 - Forward compatibility for future macOS versions through wildcard pattern matching
