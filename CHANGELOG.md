@@ -2,6 +2,13 @@
 
 All notable changes to this fork of duti are documented in this file.
 
+## [1.0.1-fork] - 2026-01-27
+
+### Fixed
+- Install/uninstall tasks now use consistent ~/go/bin location by default
+- Added INSTALL_DIR variable to allow customizable install location
+- Fixed PATH detection for install directory warnings
+
 ## [1.0.0-fork] - 2026-01-27
 
 ### Added
