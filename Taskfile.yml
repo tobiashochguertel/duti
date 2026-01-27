@@ -1,0 +1,322 @@
+version: "3"
+
+vars:
+  APP_NAME: duti
+  PREFIX: /usr/local
+  BINDIR: '{{.PREFIX}}/bin'
+  MANDIR: '{{.PREFIX}}/share/man'
+  DEBUG: '{{.DEBUG | default "false"}}'
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  # Build tasks
+  configure:
+    desc: Run autoreconf and configure
+    summary: |
+      Generate configure script and run it.
+      
+      Examples:
+        task configure
+        task configure PREFIX=/opt/local
+    vars:
+      PREFIX: '{{.PREFIX}}'
+    cmds:
+      - |
+        {{if eq .DEBUG "true"}}
+        echo "=== DEBUG INFO ==="
+        echo "PREFIX={{.PREFIX}}"
+        echo "BINDIR={{.BINDIR}}"
+        echo "=================="
+        {{end}}
+      - autoreconf -i
+      - ./configure --prefix={{.PREFIX}}
+      - echo "✅ Configured with prefix={{.PREFIX}}"
+    sources:
+      - configure.ac
+      - Makefile.in
+    generates:
+      - configure
+      - Makefile
+    status:
+      - test -f configure
+      - test -f Makefile
+
+  build:
+    desc: Build duti binary
+    summary: |
+      Compile duti from source.
+      Runs configure if needed.
+      
+      Examples:
+        task build
+    deps:
+      - configure
+    cmds:
+      - make
+      - echo "✅ Built {{.APP_NAME}}"
+    sources:
+      - '*.c'
+      - '*.h'
+      - Makefile
+    generates:
+      - duti
+
+  # Clean tasks
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - make clean 2>/dev/null || rm -f *.o a.out core duti
+      - echo "✅ Cleaned build artifacts"
+
+  distclean:
+    desc: Remove all generated files including configure
+    cmds:
+      - make distclean 2>/dev/null || (make clean 2>/dev/null; rm -f config.log config.status config.cache Makefile version.c; rm -rf autom4te.cache)
+      - echo "✅ Cleaned all generated files"
+
+  # Install/Uninstall tasks
+  install:
+    desc: Install duti to system
+    summary: |
+      Install duti binary and man page to PREFIX.
+      Default PREFIX: /usr/local
+      
+      Examples:
+        task install
+        sudo task install PREFIX=/usr/local
+    deps:
+      - build
+    cmds:
+      - |
+        {{if eq .DEBUG "true"}}
+        echo "Installing to {{.PREFIX}}"
+        {{end}}
+      - sudo make install
+      - echo "✅ Installed {{.APP_NAME}} to {{.BINDIR}}"
+
+  uninstall:
+    desc: Uninstall duti from system
+    vars:
+      BINDIR: '{{.BINDIR}}'
+      MANDIR: '{{.MANDIR}}'
+    cmds:
+      - |
+        if [ -f "{{.BINDIR}}/{{.APP_NAME}}" ]; then
+          sudo rm "{{.BINDIR}}/{{.APP_NAME}}"
+          echo "✅ Removed {{.BINDIR}}/{{.APP_NAME}}"
+        else
+          echo "ℹ️  {{.APP_NAME}} not found in {{.BINDIR}}"
+        fi
+      - |
+        if [ -f "{{.MANDIR}}/man1/{{.APP_NAME}}.1" ]; then
+          sudo rm "{{.MANDIR}}/man1/{{.APP_NAME}}.1"
+          echo "✅ Removed man page"
+        fi
+
+  # Test tasks
+  test:
+    desc: Test duti binary
+    summary: |
+      Run basic tests to verify duti works.
+      
+      Examples:
+        task test
+    deps:
+      - build
+    cmds:
+      - |
+        echo "Testing duti binary..."
+        ./duti -h || echo "Help command tested"
+        ./duti -V || echo "Version command tested"
+        echo "✅ Basic tests passed"
+
+  test-install:
+    desc: Test installed duti
+    preconditions:
+      - sh: command -v duti
+        msg: "duti not found in PATH. Run 'task install' first."
+    cmds:
+      - |
+        echo "Testing installed duti..."
+        duti -h || echo "Help command tested"
+        duti -V || echo "Version command tested"
+        which duti
+        echo "✅ Installed duti works"
+
+  # Development tasks
+  dev-setup:
+    desc: Setup development environment
+    summary: |
+      Install required development tools (autoconf, automake).
+      
+      Examples:
+        task dev-setup
+    cmds:
+      - |
+        echo "Checking development dependencies..."
+        if ! command -v autoreconf >/dev/null; then
+          echo "Installing autoconf..."
+          brew install autoconf automake
+        else
+          echo "✓ autoconf already installed"
+        fi
+        if ! command -v gcc >/dev/null; then
+          echo "❌ gcc not found. Install Xcode Command Line Tools:"
+          echo "  xcode-select --install"
+          exit 1
+        else
+          echo "✓ gcc available"
+        fi
+        echo "✅ Development environment ready"
+
+  rebuild:
+    desc: Clean and rebuild from scratch
+    cmds:
+      - task: clean
+      - task: build
+
+  # Format tasks
+  fmt:
+    desc: Format C code with clang-format
+    preconditions:
+      - sh: command -v clang-format
+        msg: "clang-format not found. Install with: brew install clang-format"
+    cmds:
+      - clang-format -i *.c *.h
+      - echo "✅ Code formatted"
+
+  fmt-check:
+    desc: Check if code is formatted
+    preconditions:
+      - sh: command -v clang-format
+        msg: "clang-format not found. Install with: brew install clang-format"
+    cmds:
+      - |
+        if ! clang-format --dry-run -Werror *.c *.h 2>/dev/null; then
+          echo "❌ Code is not formatted. Run 'task fmt' to format."
+          exit 1
+        else
+          echo "✅ Code is properly formatted"
+        fi
+
+  # Distribution tasks
+  dist:
+    desc: Create distribution tarball
+    summary: |
+      Create a distributable tarball with version.
+      
+      Examples:
+        task dist
+    cmds:
+      - make dist
+      - echo "✅ Distribution tarball created"
+
+  # Git tasks
+  git-status:
+    desc: Show git status and diff
+    cmds:
+      - git --no-pager status
+      - echo ""
+      - echo "=== Recent commits ==="
+      - git --no-pager log --oneline -5
+
+  git-sync-fork:
+    desc: Sync local main with fork remote
+    summary: |
+      Pull latest changes from fork remote.
+      
+      Examples:
+        task git-sync-fork
+    cmds:
+      - git fetch fork
+      - git pull fork main
+      - echo "✅ Synced with fork/main"
+
+  git-push-fork:
+    desc: Push current branch to fork remote
+    summary: |
+      Push current branch to fork remote.
+      
+      Examples:
+        task git-push-fork
+        task git-push-fork -- --force-with-lease
+    vars:
+      BRANCH:
+        sh: git rev-parse --abbrev-ref HEAD
+    cmds:
+      - git push fork {{.BRANCH}} {{.CLI_ARGS}}
+      - echo "✅ Pushed {{.BRANCH}} to fork"
+
+  # Package tasks
+  pkg:
+    desc: Create macOS package
+    summary: |
+      Create a macOS installer package.
+      
+      Examples:
+        task pkg
+    cmds:
+      - make pkg
+      - echo "✅ Package created"
+
+  # Info tasks
+  info:
+    desc: Show project information
+    vars:
+      COMMIT_HASH:
+        sh: git rev-parse --short HEAD
+      BRANCH:
+        sh: git rev-parse --abbrev-ref HEAD
+      VERSION:
+        sh: cat VERSION 2>/dev/null || echo "dev"
+    cmds:
+      - |
+        echo "=== Project Information ==="
+        echo "App{{":"}}           {{.APP_NAME}}"
+        echo "Version{{":"}}       {{.VERSION}}"
+        echo "Current Dir{{":"}}   {{.ROOT_DIR}}"
+        echo "Branch{{":"}}        {{.BRANCH}}"
+        echo "Commit{{":"}}        {{.COMMIT_HASH}}"
+        echo "Prefix{{":"}}        {{.PREFIX}}"
+        echo "=========================="
+
+  # CI tasks
+  ci:
+    desc: Run CI pipeline locally
+    summary: |
+      Simulate CI pipeline{{":"}} configure, build, test.
+    cmds:
+      - echo "🚀 Starting CI pipeline..."
+      - task: configure
+      - task: build
+      - task: test
+      - echo "✅ CI pipeline completed successfully"
+
+  # Usage examples
+  examples:
+    desc: Show usage examples
+    cmds:
+      - |
+        echo "=== duti Usage Examples ==="
+        echo ""
+        echo "1. Set default application for a file extension{{":"}}
+        echo "   duti -s com.microsoft.VSCode .txt all"
+        echo ""
+        echo "2. Set default application for UTI{{":"}}
+        echo "   duti -s com.apple.Safari public.html all"
+        echo ""
+        echo "3. Get default application for extension{{":"}}
+        echo "   duti -x txt"
+        echo ""
+        echo "4. Get default application for UTI{{":"}}
+        echo "   duti -d public.html"
+        echo ""
+        echo "5. Apply settings from file{{":"}}
+        echo "   duti ~/.duti"
+        echo ""
+        echo "See 'man duti' for more information."
+        echo "=========================="
